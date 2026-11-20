@@ -1,4 +1,4 @@
-package com.example.memorinak
+package com.example.memorina
 
 import org.junit.Test
 

@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local IDE state, generated files and private signing keys
+.idea/
+.kotlin/
+**/build/
+*.jks
+*.keystore
