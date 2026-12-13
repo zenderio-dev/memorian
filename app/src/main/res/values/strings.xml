@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">memorina</string>
+    <string name="closed_card">Закрытая карта %1$d</string>
+    <string name="open_card">Открытая карта %1$d</string>
+    <string name="win_title">Победа!</string>
+    <string name="win_message">Вы нашли все пары.</string>
 </resources>

@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -11,13 +12,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val cardViews = ArrayList<ImageView>()
-    private var openedCards = 0
+    private var firstCard: ImageView? = null
+    private var turnInProgress = false
+    private var remainingPairs = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +37,7 @@ class MainActivity : AppCompatActivity() {
             R.drawable.card_fish, R.drawable.card_diamond
         )
         val cards = (pictures + pictures).shuffled()
+        remainingPairs = pictures.size
 
         val rows = Array(4) {
             LinearLayout(this).apply {
@@ -53,7 +58,7 @@ class MainActivity : AppCompatActivity() {
                 setBackgroundResource(R.drawable.card_back)
                 // В теге хранится ресурс лицевой стороны этой карты.
                 tag = cards[i]
-                contentDescription = "Закрытая карта ${i + 1}"
+                contentDescription = getString(R.string.closed_card, i + 1)
                 cameraDistance = 8000 * resources.displayMetrics.density
                 setOnClickListener(colorListener)
             }
@@ -87,26 +92,55 @@ class MainActivity : AppCompatActivity() {
         delay(170)
     }
 
-    suspend fun setBackgroundWithDelay(v: View) {
-        val card = v as ImageView
-        try {
-            flipCard(card, card.tag as Int)
-            card.contentDescription = "opened cart"
-            delay(1000)
-            flipCard(card, R.drawable.card_back)
-            card.contentDescription = "closed cart"
-        } finally {
-            openedCards--
-            card.isClickable = true
+    private val colorListener = View.OnClickListener { view ->
+        val card = view as ImageView
+        if (!turnInProgress && card !== firstCard) {
+            turnInProgress = true
+            scope.launch {
+                playTurn(card)
+                turnInProgress = false
+            }
         }
     }
 
-    val colorListener = View.OnClickListener { view ->
-        if (openedCards < 2 && view.isClickable) {
-            openedCards++
-            view.isClickable = false
-            scope.launch { setBackgroundWithDelay(view) }
+    private suspend fun playTurn(card: ImageView) {
+        val picture = card.tag as Int
+        flipCard(card, picture)
+        card.contentDescription = getString(R.string.open_card, cardViews.indexOf(card) + 1)
+
+        val first = firstCard
+        if (first == null) {
+            firstCard = card
+            return
         }
+
+        if (first.tag == card.tag) {
+            // Небольшая пауза, чтобы игрок успел увидеть одинаковые картинки.
+            delay(350)
+            first.visibility = View.INVISIBLE
+            card.visibility = View.INVISIBLE
+            remainingPairs--
+        } else {
+            delay(1000)
+            coroutineScope {
+                launch { closeCard(first) }
+                closeCard(card)
+            }
+        }
+        firstCard = null
+
+        if (remainingPairs == 0) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.win_title)
+                .setMessage(R.string.win_message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+        }
+    }
+
+    private suspend fun closeCard(card: ImageView) {
+        flipCard(card, R.drawable.card_back)
+        card.contentDescription = getString(R.string.closed_card, cardViews.indexOf(card) + 1)
     }
 
     override fun onDestroy() {
